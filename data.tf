@@ -40,16 +40,25 @@ locals {
     )
   )
 
+  store_failed_events = coalesce(var.dd_store_failed_events, var.use_v6)
+
+  legacy_tag_cache_needs_bucket = !var.use_v6 && (
+    coalesce(var.dd_fetch_log_group_tags, false) ||
+    coalesce(var.dd_fetch_lambda_tags, false) ||
+    coalesce(var.dd_fetch_s3_tags, false)
+  )
+  failed_events_needs_bucket = local.store_failed_events && var.dd_sqs_queue_url == null
+
   # Determine if we need to create an S3 bucket for caching and failed events storage.
   # Under v6 the bucket is created only for failed-events storage.
-  create_s3_bucket = ((!var.use_v6 && (coalesce(var.dd_fetch_log_group_tags, false) || coalesce(var.dd_fetch_lambda_tags, false) || coalesce(var.dd_fetch_s3_tags, false))) || (coalesce(var.dd_store_failed_events, false) && var.dd_sqs_queue_url == null)) && var.dd_forwarder_existing_bucket_name == null
+  create_s3_bucket = (local.legacy_tag_cache_needs_bucket || local.failed_events_needs_bucket) && var.dd_forwarder_existing_bucket_name == null
 
   # SQS queue ARN derived from URL for IAM policy
   # URL format: https://sqs.{region}.amazonaws.com/{account_id}/{queue_name}
   sqs_queue_arn = var.dd_sqs_queue_url != null ? "arn:${data.aws_partition.current.partition}:sqs:${regex("https://sqs\\.([a-z0-9-]+)\\.amazonaws\\.com", var.dd_sqs_queue_url)[0]}:${split("/", var.dd_sqs_queue_url)[3]}:${split("/", var.dd_sqs_queue_url)[4]}" : null
 
   # Whether failed events storage is enabled (via S3 or SQS)
-  store_failed_events_enabled = var.dd_sqs_queue_url != null || (coalesce(var.dd_store_failed_events, false) && (local.create_s3_bucket || var.dd_forwarder_existing_bucket_name != null))
+  store_failed_events_enabled = var.dd_sqs_queue_url != null || (local.store_failed_events && (local.create_s3_bucket || var.dd_forwarder_existing_bucket_name != null))
 
   # The forwarder's own bucket, whether module-created or supplied.
   s3_bucket_name = local.create_s3_bucket ? aws_s3_bucket.forwarder_bucket[0].id : var.dd_forwarder_existing_bucket_name

@@ -96,7 +96,7 @@ resource "aws_s3_bucket" "forwarder_bucket" {
 
   bucket = var.dd_forwarder_bucket_name != null ? var.dd_forwarder_bucket_name : null
 
-  force_destroy = true
+  force_destroy = !var.use_v6
 
   tags = var.tags
 }

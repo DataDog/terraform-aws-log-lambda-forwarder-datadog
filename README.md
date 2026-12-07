@@ -90,9 +90,10 @@ The extension reads the existing `DD_SITE` and `DD_API_KEY_SECRET_ARN` environme
 | layer_arn             | Custom layer ARN (optional)                                                                                                                                                       | `string`      | `null`               |
 | additional_layers     | Additional Lambda layers to attach to the forwarder function (e.g., [Datadog Lambda Extension](https://github.com/DataDog/datadog-lambda-extension))                              | `list(string)` | `[]`                |
 | additional_environment_variables | Additional environment variables to set on the forwarder Lambda (e.g., `DD_TRACE_SAMPLING_RULES` for the [Datadog Lambda Extension](https://github.com/DataDog/datadog-lambda-extension)). Merged last, so these take precedence over built-in variables on conflict. | `map(string)`  | `{}`                |
-| use_v6                | Deploy the v6 major version.                                                                                                                                                      | `bool`        | `false`              |
+| use_v6                | Deploy the v6 major version.  | `bool`        | `false`              |
 | zip_bucket            | Name of the S3 bucket holding the forwarder artifact. Defaults to the Datadog-published bucket for `region`. Internal only.                      | `string`      | `null`               |
 | zip_version           | Version of the forwarder to deploy, or `latest` to track the most recent release.                                                                                                 | `string`      | `"latest"`           |
+| fips                  | Use the FIPS 140-3 validated build of the forwarder. By default, it is enabled in the `aws-us-gov` partition and disabled in commercial. Commercial partition regions supported are us-east-1, us-east-2, us-west-1, and us-west-2. | `bool`        | `null`               |
 | existing_iam_role_arn | ARN of existing IAM role to use for the Lambda function. When using an existing role, you must also provide `dd_api_key_secret_arn`, `dd_api_key_ssm_parameter_name`, or `dd_org_uuid`, and you are responsible for ensuring the role has the necessary permissions for any resources the module creates. See [Using an Existing IAM Role](#using-an-existing-iam-role) for details. | `string`      | `null`               |
 | tags                  | Resource tags                                                                                                                                                                     | `map(string)` | `{}`                 |
 
@@ -157,10 +158,13 @@ The extension reads the existing `DD_SITE` and `DD_API_KEY_SECRET_ARN` environme
 | dd_compression_level              | Compression level (0-9)                                  | `string` | `null`  |
 | dd_max_workers                    | Max concurrent workers                                   | `string` | `null`  |
 | dd_log_level                      | Log level                                                | `string` | `null`  |
-| dd_store_failed_events            | Store events that failed to reach Datadog (in S3, or in SQS when `dd_sqs_queue_url` is set) | `bool`   | `null`  |
+| dd_store_failed_events            | Store events that failed to reach Datadog (in S3, or in SQS when `dd_sqs_queue_url` is set). | `bool`   | `null`  |
 | dd_sqs_queue_url                  | SQS queue URL for failed event storage (v5 requires layer version >= 97; takes priority over S3 when set, auto-enables `dd_store_failed_events`) | `string` | `null`  |
 | dd_schedule_retry_failed_events   | Periodically retry failed events (via AWS EventBridge)   | `bool`   | `null`  |
-| dd_schedule_retry_interval        | Retry interval in hours for failed events                | `number` | `6`     |
+| dd_schedule_retry_interval        | Retry interval for scheduled forwarder invocation (via AWS EventBridge). Interpreted in hours pre-v6 and in minutes under v6. | `number` | `null`     |
+| failed_events_retention_in_days   | Days to retain failed-event objects in the forwarder's S3 bucket before they expire | `number` | `30`    |
+| async_max_retry_attempts          | Maximum Lambda asynchronous-invocation retry attempts (0-2) before an event is dropped or sent to `async_failure_destination` (v6 only) | `number` | `0`     |
+| async_failure_destination         | ARN of the SQS queue, SNS topic, Lambda function, or EventBridge bus to receive events once asynchronous retries are exhausted (v6 only) | `string` | `null`  |
 | dd_forwarder_bucket_name          | Custom S3 bucket name                                    | `string` | `null`  |
 | dd_forwarder_existing_bucket_name | Existing S3 bucket name                                  | `string` | `null`  |
 | dd_api_url                        | Custom API URL                                           | `string` | `null`  |
@@ -186,6 +190,10 @@ For boolean variables with `null` defaults, three states are supported:
 - `true` → Sets environment variable to `"true"`
 - `false` → Sets environment variable to `"false"`
 - `null` (unset) → Environment variable not set (uses forwarder defaults)
+
+`dd_store_failed_events` is an exception: its `null` default resolves to `true` under
+`use_v6 = true` (rather than leaving the environment variable unset), since v6 provisions
+failed-event retry storage by default. It still resolves to `false` under `use_v6 = false`.
 
 ## Outputs
 

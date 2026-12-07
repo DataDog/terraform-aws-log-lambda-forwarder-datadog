@@ -40,16 +40,25 @@ locals {
     )
   )
 
+  store_failed_events = coalesce(var.dd_store_failed_events, var.use_v6)
+
+  legacy_tag_cache_needs_bucket = !var.use_v6 && (
+    coalesce(var.dd_fetch_log_group_tags, false) ||
+    coalesce(var.dd_fetch_lambda_tags, false) ||
+    coalesce(var.dd_fetch_s3_tags, false)
+  )
+  failed_events_needs_bucket = local.store_failed_events && var.dd_sqs_queue_url == null
+
   # Determine if we need to create an S3 bucket for caching and failed events storage.
   # Under v6 the bucket is created only for failed-events storage.
-  create_s3_bucket = ((!var.use_v6 && (coalesce(var.dd_fetch_log_group_tags, false) || coalesce(var.dd_fetch_lambda_tags, false) || coalesce(var.dd_fetch_s3_tags, false))) || (coalesce(var.dd_store_failed_events, false) && var.dd_sqs_queue_url == null)) && var.dd_forwarder_existing_bucket_name == null
+  create_s3_bucket = (local.legacy_tag_cache_needs_bucket || local.failed_events_needs_bucket) && var.dd_forwarder_existing_bucket_name == null
 
   # SQS queue ARN derived from URL for IAM policy
   # URL format: https://sqs.{region}.amazonaws.com/{account_id}/{queue_name}
   sqs_queue_arn = var.dd_sqs_queue_url != null ? "arn:${data.aws_partition.current.partition}:sqs:${regex("https://sqs\\.([a-z0-9-]+)\\.amazonaws\\.com", var.dd_sqs_queue_url)[0]}:${split("/", var.dd_sqs_queue_url)[3]}:${split("/", var.dd_sqs_queue_url)[4]}" : null
 
   # Whether failed events storage is enabled (via S3 or SQS)
-  store_failed_events_enabled = var.dd_sqs_queue_url != null || (coalesce(var.dd_store_failed_events, false) && (local.create_s3_bucket || var.dd_forwarder_existing_bucket_name != null))
+  store_failed_events_enabled = var.dd_sqs_queue_url != null || (local.store_failed_events && (local.create_s3_bucket || var.dd_forwarder_existing_bucket_name != null))
 
   # The forwarder's own bucket, whether module-created or supplied.
   s3_bucket_name = local.create_s3_bucket ? aws_s3_bucket.forwarder_bucket[0].id : var.dd_forwarder_existing_bucket_name
@@ -149,7 +158,13 @@ locals {
   }
 
   artifact_bucket = var.use_v6 ? coalesce(var.zip_bucket, "datadog-log-forwarder-prod-${local.region}") : null
-  artifact_key    = var.use_v6 ? "aws-dd-forwarder-${local.zip_version}.zip" : null
+  artifact_key    = var.use_v6 ? "aws-dd-forwarder-${local.zip_version}${local.effective_fips ? "-fips" : ""}.zip" : null
+
+  is_gov_partition      = data.aws_partition.current.partition == "aws-us-gov"
+  fips_eligible_regions = ["us-east-1", "us-east-2", "us-west-1", "us-west-2"]
+  effective_fips        = var.use_v6 ? (local.is_gov_partition || coalesce(var.fips, false)) : false
+
+  retry_interval_minutes = var.use_v6 ? coalesce(var.dd_schedule_retry_interval, 360) : coalesce(var.dd_schedule_retry_interval, 6) * 60
 }
 
 # Deprecation warnings for conflicting API key configurations.
@@ -230,5 +245,12 @@ check "v6_unsupported_layer_inputs_have_no_effect" {
   assert {
     condition     = !var.use_v6 || var.layer_arn == null
     error_message = "layer_arn has no effect with v6: the forwarder code ships as a zip artifact, so there is no code layer to override. Remove it to silence this warning."
+  }
+}
+
+check "fips_mandatory_in_govcloud" {
+  assert {
+    condition     = !(var.use_v6 && local.is_gov_partition && var.fips == false)
+    error_message = "fips is mandatory in the AWS GovCloud partition. fips = false will be ignored and the FIPS build will be used anyway. Remove it to silence this warning."
   }
 }

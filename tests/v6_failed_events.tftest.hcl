@@ -49,6 +49,7 @@ run "v6_tag_fetch_flags_create_no_bucket" {
     dd_fetch_lambda_tags    = true
     dd_fetch_log_group_tags = true
     dd_fetch_s3_tags        = true
+    dd_store_failed_events  = false
   }
 
   expect_failures = [

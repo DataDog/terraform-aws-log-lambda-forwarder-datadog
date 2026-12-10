@@ -120,7 +120,7 @@ variable "dd_delegated_auth_refresh_interval_mins" {
   description = "Minutes between API key refreshes when dd_org_uuid is set."
 
   validation {
-    condition     = var.dd_delegated_auth_refresh_interval_mins == null || var.dd_delegated_auth_refresh_interval_mins > 0
+    condition     = var.dd_delegated_auth_refresh_interval_mins == null ? true : var.dd_delegated_auth_refresh_interval_mins > 0
     error_message = "dd_delegated_auth_refresh_interval_mins must be a positive number."
   }
 }

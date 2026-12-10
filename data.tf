@@ -60,6 +60,8 @@ locals {
   # Whether failed events storage is enabled (via S3 or SQS)
   store_failed_events_enabled = var.dd_sqs_queue_url != null || (local.store_failed_events && (local.create_s3_bucket || var.dd_forwarder_existing_bucket_name != null))
 
+  schedule_retry_failed_events = coalesce(var.dd_schedule_retry_failed_events, var.use_v6)
+
   # The forwarder's own bucket, whether module-created or supplied.
   s3_bucket_name = local.create_s3_bucket ? aws_s3_bucket.forwarder_bucket[0].id : var.dd_forwarder_existing_bucket_name
 

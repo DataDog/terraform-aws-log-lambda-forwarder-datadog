@@ -46,6 +46,7 @@ locals {
   async_failure_destination_actions = {
     sqs    = "sqs:SendMessage"
     sns    = "sns:Publish"
+    s3     = "s3:ListBucket"
     lambda = "lambda:InvokeFunction"
     events = "events:PutEvents"
   }
@@ -102,28 +103,23 @@ resource "aws_iam_role_policy" "forwarder_policy" {
         }
       ] : [],
 
-      # Async invocation failure destination permissions (SQS, SNS, Lambda, EventBridge)
-      var.async_failure_destination != null && local.async_failure_destination_service != "s3" ? [
-        {
-          Effect   = "Allow"
-          Action   = [local.async_failure_destination_actions[local.async_failure_destination_service]]
-          Resource = var.async_failure_destination
-        }
-      ] : [],
-
-      # Async invocation failure destination permissions (S3)
-      var.async_failure_destination != null && local.async_failure_destination_service == "s3" ? [
-        {
-          Effect   = "Allow"
-          Action   = ["s3:PutObject"]
-          Resource = "${var.async_failure_destination}/*"
-        },
-        {
-          Effect   = "Allow"
-          Action   = ["s3:ListBucket"]
-          Resource = var.async_failure_destination
-        }
-      ] : [],
+      # Async invocation failure destination permissions
+      var.async_failure_destination != null ? concat(
+        [
+          {
+            Effect   = "Allow"
+            Action   = [local.async_failure_destination_actions[local.async_failure_destination_service]]
+            Resource = var.async_failure_destination
+          }
+        ],
+        local.async_failure_destination_service == "s3" ? [
+          {
+            Effect   = "Allow"
+            Action   = ["s3:PutObject"]
+            Resource = "${var.async_failure_destination}/*"
+          }
+        ] : []
+      ) : [],
 
       # S3 read access for logs
       [

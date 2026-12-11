@@ -212,3 +212,56 @@ run "v5_existing_bucket_always_passed" {
     error_message = "v5 must pass DD_S3_BUCKET_NAME whenever a bucket exists"
   }
 }
+
+run "pre_v6_retry_interval_interpreted_as_hours" {
+  command = plan
+
+  variables {
+    dd_forwarder_existing_bucket_name = "my-existing-bucket"
+    dd_store_failed_events            = true
+    dd_schedule_retry_failed_events   = true
+    dd_schedule_retry_interval        = 6
+  }
+
+  assert {
+    condition     = aws_scheduler_schedule.scheduled_retry[0].schedule_expression == "rate(360 minutes)"
+    error_message = "pre-v6 must interpret dd_schedule_retry_interval as hours"
+  }
+}
+
+run "v6_retry_interval_interpreted_as_minutes" {
+  command = plan
+
+  variables {
+    use_v6                            = true
+    dd_forwarder_existing_bucket_name = "my-existing-bucket"
+    dd_store_failed_events            = true
+    dd_schedule_retry_failed_events   = true
+    dd_schedule_retry_interval        = 6
+  }
+
+  assert {
+    condition     = aws_scheduler_schedule.scheduled_retry[0].schedule_expression == "rate(6 minutes)"
+    error_message = "v6 must interpret dd_schedule_retry_interval as minutes"
+  }
+}
+
+run "v6_schedule_retry_failed_events_bare_default_creates_schedule" {
+  command = plan
+
+  variables {
+    use_v6                            = true
+    dd_forwarder_existing_bucket_name = "my-existing-bucket"
+    dd_store_failed_events            = true
+  }
+
+  assert {
+    condition     = length(aws_scheduler_schedule.scheduled_retry) == 1
+    error_message = "dd_schedule_retry_failed_events must default to true under v6"
+  }
+
+  assert {
+    condition     = length(aws_iam_role.scheduled_retry) == 1
+    error_message = "the scheduled-retry IAM role must be created under the bare v6 default"
+  }
+}

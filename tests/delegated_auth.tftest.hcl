@@ -133,3 +133,23 @@ run "org_uuid_with_existing_iam_role" {
     error_message = "Lambda should use the existing IAM role"
   }
 }
+
+run "refresh_interval_without_org_uuid_trips_the_warning" {
+  command = plan
+
+  variables {
+    dd_api_key                              = "test-api-key-value"
+    dd_delegated_auth_refresh_interval_mins = 30
+  }
+
+  override_data {
+    target = data.http.forwarder_versions
+    values = {
+      response_body = "{\"latest\":{\"layer_version\":\"92\",\"forwarder_version\":\"5.1.0\"},\"mappings\":{}}"
+    }
+  }
+
+  expect_failures = [
+    check.delegated_auth_refresh_interval_has_no_effect_without_org_uuid,
+  ]
+}

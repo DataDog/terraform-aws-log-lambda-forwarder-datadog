@@ -113,6 +113,12 @@ variable "sqs_queue_arn" {
   description = "ARN of the SQS queue for failed event storage"
 }
 
+variable "async_failure_destination" {
+  type        = string
+  default     = null
+  description = "ARN of the async-invoke failure destination (SQS queue, SNS topic, S3 bucket, Lambda function, or EventBridge bus)"
+}
+
 variable "account_id" {
   type        = string
   description = "AWS account ID"

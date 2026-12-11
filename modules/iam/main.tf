@@ -41,6 +41,16 @@ moved {
   to   = aws_iam_role_policy_attachment.lambda_vpc_access[0]
 }
 
+locals {
+  async_failure_destination_service = var.async_failure_destination != null ? split(":", var.async_failure_destination)[2] : null
+  async_failure_destination_actions = {
+    sqs    = "sqs:SendMessage"
+    sns    = "sns:Publish"
+    lambda = "lambda:InvokeFunction"
+    events = "events:PutEvents"
+  }
+}
+
 # IAM Policy for the Forwarder
 resource "aws_iam_role_policy" "forwarder_policy" {
   name = "${aws_iam_role.forwarder_role.name}Policy"
@@ -89,6 +99,29 @@ resource "aws_iam_role_policy" "forwarder_policy" {
             "sqs:ChangeMessageVisibility"
           ]
           Resource = var.sqs_queue_arn
+        }
+      ] : [],
+
+      # Async invocation failure destination permissions (SQS, SNS, Lambda, EventBridge)
+      var.async_failure_destination != null && local.async_failure_destination_service != "s3" ? [
+        {
+          Effect   = "Allow"
+          Action   = [local.async_failure_destination_actions[local.async_failure_destination_service]]
+          Resource = var.async_failure_destination
+        }
+      ] : [],
+
+      # Async invocation failure destination permissions (S3)
+      var.async_failure_destination != null && local.async_failure_destination_service == "s3" ? [
+        {
+          Effect   = "Allow"
+          Action   = ["s3:PutObject"]
+          Resource = "${var.async_failure_destination}/*"
+        },
+        {
+          Effect   = "Allow"
+          Action   = ["s3:ListBucket"]
+          Resource = var.async_failure_destination
         }
       ] : [],
 

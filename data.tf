@@ -256,3 +256,17 @@ check "fips_mandatory_in_govcloud" {
     error_message = "fips is mandatory in the AWS GovCloud partition. fips = false will be ignored and the FIPS build will be used anyway. Remove it to silence this warning."
   }
 }
+
+check "fips_has_no_effect_without_v6" {
+  assert {
+    condition     = var.use_v6 || var.fips == null
+    error_message = "fips has no effect without v6. Remove it to silence this warning."
+  }
+}
+
+check "delegated_auth_refresh_interval_has_no_effect_without_org_uuid" {
+  assert {
+    condition     = var.dd_org_uuid != null || var.dd_delegated_auth_refresh_interval_mins == null
+    error_message = "dd_delegated_auth_refresh_interval_mins has no effect without dd_org_uuid. Remove it to silence this warning."
+  }
+}

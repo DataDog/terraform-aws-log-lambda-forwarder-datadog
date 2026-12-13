@@ -12,3 +12,8 @@ output "iam_role_id" {
   description = "ID of the IAM role for the Datadog Forwarder Lambda"
   value       = aws_iam_role.forwarder_role.id
 }
+
+output "forwarder_policy_json" {
+  description = "The forwarder role's inline IAM policy document"
+  value       = aws_iam_role_policy.forwarder_policy.policy
+}

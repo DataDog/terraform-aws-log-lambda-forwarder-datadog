@@ -116,3 +116,23 @@ run "fips_false_in_govcloud_trips_the_warning_but_still_forces_fips" {
     check.fips_mandatory_in_govcloud,
   ]
 }
+
+run "fips_has_no_effect_without_v6_trips_the_warning" {
+  command = plan
+
+  variables {
+    use_v6 = false
+    fips   = true
+  }
+
+  override_data {
+    target = data.http.forwarder_versions[0]
+    values = {
+      response_body = "{\"latest\":{\"layer_version\":\"97\",\"forwarder_version\":\"5.3.0\"},\"mappings\":{}}"
+    }
+  }
+
+  expect_failures = [
+    check.fips_has_no_effect_without_v6,
+  ]
+}

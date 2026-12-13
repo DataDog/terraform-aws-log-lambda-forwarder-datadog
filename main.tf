@@ -25,6 +25,7 @@ module "iam" {
   dd_use_vpc                        = var.dd_use_vpc
   additional_target_lambda_arns     = var.additional_target_lambda_arns != null ? split(",", var.additional_target_lambda_arns) : []
   sqs_queue_arn                     = local.sqs_queue_arn
+  async_failure_destination         = var.use_v6 ? var.async_failure_destination : null
 }
 
 # Secrets Manager secret for Datadog API key

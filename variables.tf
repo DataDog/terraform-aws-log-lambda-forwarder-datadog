@@ -259,7 +259,8 @@ variable "fips" {
   type        = bool
   default     = null
   description = <<-EOT
-    Use the FIPS 140-3 validated build of the forwarder. By default, it is enabled in the `aws-us-gov` partition and disabled in commercial.
+    Use the FIPS 140-3 validated build of the forwarder. Only applies when use_v6 is true.
+    By default, it is enabled in the `aws-us-gov` partition and disabled in commercial.
     Commercial partition regions supported are us-east-1, us-east-2, us-west-1, and us-west-2.
   EOT
 }
@@ -569,7 +570,7 @@ variable "async_max_retry_attempts" {
 variable "async_failure_destination" {
   type        = string
   default     = null
-  description = "ARN of the SQS queue, SNS topic, Lambda function, or EventBridge event bus to receive the event when all asynchronous invocation retries are exhausted. Only applies when use_v6 is true."
+  description = "ARN of the SQS queue, SNS topic, S3 bucket, Lambda function, or EventBridge event bus to receive the event when all asynchronous invocation retries are exhausted. Only applies when use_v6 is true."
 }
 
 variable "failed_events_retention_in_days" {

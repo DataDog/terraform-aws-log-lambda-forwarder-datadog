@@ -1,5 +1,7 @@
 # Datadog Log Lambda Forwarder for AWS
 
+:warning: The Datadog Forwarder version 6 is [now globally available](https://docs.datadoghq.com/logs/guide/forwarder/?tab=cloudformation#migrate-from-v5-to-v6). :warning:
+
 This Terraform module creates the Datadog Log Lambda Forwarder infrastructure in AWS, which pushes logs, metrics, and traces from AWS services to Datadog.
 
 ## Features
